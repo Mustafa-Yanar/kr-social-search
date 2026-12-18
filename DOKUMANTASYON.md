@@ -242,3 +242,35 @@ Sistemdeki tüm sağlayıcılar sonuçları şu ortak video formatına dönüşt
 | Kayıt olurken `@krakademi.com` doğrulama maili gelmiyor | Spam klasörünü kontrol et; Supabase ücretsiz katmanında saatlik mail limiti (genelde 2–4 mail/saat) vardır. Gerekirse Supabase **Authentication → Users → Add user** ile hesabı anında manuel ekleyebilirsin. |
 | TikTok/IG/X sonuçlarında izlenme/beğeni `—` görünüyor | `Serper.dev` kullanıyorsan Windows'ta `yt-dlp` kurulu olduğundan ve `worker/.env` içinde `ENABLE_YTDLP_ENRICH=true` olduğundan emin ol. Instagram'da bazı login korumalı Reels'lerde metrik gelmeyebilir. |
 | Seçilen sağlayıcı hata veriyor | `worker/.env` dosyasında o sağlayıcıya ait API anahtarının tanımlı ve kotasının dolu olduğunu kontrol et (değişiklikten sonra `baslat.bat` penceresini kapatıp yeniden aç). |
+
+---
+
+## 10. Windows'taki AI Ajanı İçin Otomatik Kurulum Talimatı
+
+> **Bu bölüm, Windows bilgisayarda kurulumu yapacak yapay zeka ajanı içindir.**  
+> Kullanıcıdan gereksiz teknik işlem isteme; yapabileceğin her kontrolü ve dosya düzenlemesini kendin yap, sadece tarayıcıda hesap açma / giriş yapma veya gizli API anahtarı gerektiren adımlarda kullanıcıdan bilgi iste.
+
+### Adım 1 — Ortamı Otomatik Kontrol Et (Kullanıcıya Sormadan)
+PowerShell'de şunları kontrol et:
+1. `node -v` (v18+ olmalı; yoksa kullanıcıya `winget install OpenJS.NodeJS.LTS` çalıştırmayı öner veya onayla kur).
+2. `git --version` (repo zaten klonlanmamışsa `git clone https://github.com/Mustafa-Yanar/kr-social-search.git` yap).
+3. Kurulu AI CLI'ları kontrol et: `where.exe agy`, `where.exe claude`, `where.exe codex`.
+4. `where.exe yt-dlp` (yoksa ve kullanıcı Serper kullanacaksa `winget install yt-dlp.yt-dlp` ile kur).
+
+### Adım 2 — Kullanıcıdan Tek Seferde İste
+Aşağıdaki bilgileri kullanıcıdan topluca iste:
+1. **Hangi AI CLI'ları kullanmak istiyor?** (`agy` / `claude` / `codex`) — kurulu olmayanları sen kur (`npm i -g @anthropic-ai/claude-code` veya `npm i -g @openai/codex`), sadece `<cli> login` tarayıcı girişini kullanıcıya yaptır.
+2. **Supabase hazır mı?**
+   - Hazır değilse kullanıcıya Supabase'de proje açtır, `supabase/schema.sql` dosyasını SQL Editor'da çalıştırmasını ve kendi `@krakademi.com` adresini `admin_users` tablosuna eklemesini söyle.
+   - Hazır olunca kullanıcıdan **3 değer** iste: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+3. **Arama API anahtarları:**
+   - `YOUTUBE_API_KEY` (YouTube Data API v3)
+   - Dropdown'da kullanacağı en az bir sosyal medya sağlayıcı anahtarı (başlangıç için önerilen: `SERPER_API_KEY`; isterse `APIFY_TOKEN`, `RAPIDAPI_KEY`, `SCRAPECREATORS_API_KEY`, `ENSEMBLEDATA_TOKEN`).
+4. **Vercel kontrolü:** Kullanıcıdan `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` değerlerini `https://vercel.com/mustafayanar54-1837s-projects/kr-social-search/settings/environment-variables` ekranına ekleyip Redeploy yaptığını doğrulamasını iste (eğer ajan Vercel'e erişebiliyorsa kendisi eklesin).
+
+### Adım 3 — Worker Kurulumunu Kendin Tamamla
+1. `worker/.env.example` dosyasını `worker/.env` olarak kopyala ve kullanıcıdan aldığın değerleri yaz.
+2. `worker` klasöründe `npm install` çalıştır.
+3. Seçili AI CLI için kısa bir duman testi yap (ör. `echo merhaba | agy -p --output-format text --disable-slash-commands`).
+4. `worker/baslat.bat` ile worker'ı başlat ve konsolda `Supabase Realtime dinleniyor` + `[realtime] Bağlantı durumu: SUBSCRIBED` mesajını doğrula.
+5. Kullanıcıya **https://kr-social-search.vercel.app** adresinden `@krakademi.com` hesabıyla giriş yapıp ilk deneme aramasını yapabileceğini bildir; isterse `shell:startup` içine `baslat.bat` kısayolunu ekle.
