@@ -249,7 +249,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
           </div>
           <div>
             <h1 className="text-sm font-semibold text-zinc-100 leading-tight">
-              Social Searc
+              KR Social Search
             </h1>
             <p className="text-[11px] text-zinc-400">
               agy (Gemini) + Çoklu Platform Arama

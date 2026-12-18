@@ -1,6 +1,6 @@
-# Social Searc
+# KR Social Search
 
-Vercel üzerinde çalışan çoklu platform video arama arayüzü (`social-searc.vercel.app`) ve tünelsiz çalışan Windows yerel `agy` (Gemini) worker'ı.
+Vercel üzerinde çalışan çoklu platform video arama arayüzü (`kr-social-search.vercel.app`) ve tünelsiz çalışan Windows yerel `agy` (Gemini) worker'ı.
 
 ## Mimari
 
@@ -35,10 +35,10 @@ Vercel (Next.js) ──► Supabase (Auth + Postgres + Realtime) ◄── Windo
 
 ---
 
-## 2. Vercel'e Deploy (`social-searc.vercel.app`)
+## 2. Vercel'e Deploy (`kr-social-search.vercel.app`)
 
 1. Vercel'de **Add New Project** → bu private GitHub reposunu seç.
-2. **Project Name:** `social-searc` (böylece `social-searc.vercel.app` olarak yayına girer).
+2. **Project Name:** `kr-social-search` (böylece `kr-social-search.vercel.app` olarak yayına girer).
 3. **Root Directory:** `web` olarak seç.
 4. **Environment Variables** kısmına ekle:
    - `NEXT_PUBLIC_SUPABASE_URL`

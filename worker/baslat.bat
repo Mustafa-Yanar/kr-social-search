@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Social Searc - Windows Worker
+title KR Social Search - Windows Worker
 
 cd /d "%~dp0"
 
@@ -28,7 +28,7 @@ if not exist "node_modules" (
   )
 )
 
-echo Social Searc Windows Worker baslatiliyor...
+echo KR Social Search Windows Worker baslatiliyor...
 echo Durdurmak icin Ctrl+C tuslarina basabilirsin.
 echo.
 node src/index.js

@@ -154,7 +154,7 @@ async function fetchPendingJobs() {
 
 async function start() {
   console.log("====================================================");
-  console.log("  Social Searc — Windows Local Worker Başlatıldı");
+  console.log("  KR Social Search — Windows Local Worker Başlatıldı");
   console.log("====================================================");
   console.log("Supabase Realtime dinleniyor (tünelsiz bağlantı)...");
 

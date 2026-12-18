@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Social Searc — Çoklu Platform Video Arama",
+  title: "KR Social Search — Çoklu Platform Video Arama",
   description:
     "YouTube, TikTok, Instagram ve X üzerinde Gemini (agy) destekli akıllı video arama paneli.",
 };
