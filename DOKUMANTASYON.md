@@ -40,10 +40,15 @@ flowchart LR
 
 ### Adım Adım Yaşam Döngüsü (`search_jobs.status`)
 1. `pending`: Web sitesi yeni aramayı Supabase'e yazar.
-2. `expanding`: Windows worker işi yakalar, `agy` (Gemini) ile her seçili platform için 2'şer optimize sorgu üretir.
+2. `expanding`: Windows worker işi atomik olarak (`pending → expanding`) devralır ve seçili AI CLI (`agy`, `claude` veya `codex`) ile her seçili platform için 2'şer optimize sorgu üretir.
 3. `searching`: YouTube Data API v3 + dropdown'dan seçilen sosyal medya sağlayıcısı paralel çalıştırılır; eksikler varsa lokal `yt-dlp` ile tamamlanır.
-4. `ranking`: `agy` (Gemini) gelen adayları değerlendirir, alakasızları eler ve her video için kısa Türkçe açıklama yazar.
+4. `ranking`: Seçili AI CLI (`agy`, `claude` veya `codex`) gelen adayları değerlendirir, alakasızları eler ve her video için kısa Türkçe açıklama yazar.
 5. `done` (veya `error`): Sonuçlar Supabase'e kaydedilir ve web arayüzünde anında görünür.
+
+### Hata, Kısmi Sonuç ve Çift Worker Davranışı
+- **Kısmi sonuçlar:** Platformlar birbirinden bağımsız çalışır. Bir platform hata verirken diğerleri video döndürürse iş `done` olarak tamamlanır; dönen videolar ekranda listelenir ve hata veren platformun uyarısı üstte sarı bilgi bandı olarak gösterilir. Yalnızca **hiçbir platformdan video dönmez ve hata oluşursa** iş `error` durumuna geçer.
+- **Birden fazla worker açıksa:** Worker işi alırken veritabanında `status = 'pending'` şartıyla atomik güncelleme yapar; dolayısıyla iki Windows worker aynı anda açık olsa bile aynı işi yalnızca biri işler.
+- **Worker işlem ortasında kapanırsa:** `pending` aşamasındaki işler worker tekrar açıldığında veya 15 saniyelik yedek taramada otomatik alınır. Ancak worker `expanding`, `searching` veya `ranking` ortasında kapanırsa yarım kalan iş otomatik olarak yeniden kuyruğa alınmaz; kullanıcı siteden aramayı yeniden başlatır.
 
 ---
 
@@ -109,14 +114,16 @@ Sistemde güvenlik **üç katmanlı** olarak kurgulanmıştır:
 
 Web arayüzündeki **TikTok / IG / X Sağlayıcısı** dropdown'ından her aramada istediğin sağlayıcıyı seçebilirsin. **YouTube** her zaman resmi **YouTube Data API v3** üzerinden taranır.
 
-| Sağlayıcı | Hız | Maliyet / Ücretsiz Kota | Güçlü Yönü | `.env` Anahtarı |
+| Sağlayıcı | Tipik Hız* | Ücretsiz Kota / Plan Notu* | Güçlü Yönü | `.env` Anahtarı |
 |---|---|---|---|---|
-| **YouTube Data API v3** | ~1 sn | Günde 10.000 birim (~100 arama) ücretsiz | Resmi API; izlenme, beğeni, süre, tarih ve HD kapak eksiksiz | `YOUTUBE_API_KEY` |
-| **Serper.dev (+ yt-dlp)** | 2–5 sn | 2.500 ücretsiz sorgu | En hızlı ve ban riski sıfır; lokal `yt-dlp` ile metrik tamamlar | `SERPER_API_KEY` |
-| **Apify** | 15–60 sn | Aylık \$5 ücretsiz kredi | Platform içi canlı ve en güncel derin tarama | `APIFY_TOKEN` |
-| **RapidAPI** | 1–3 sn | Çoğu API'de aylık ücretsiz kota | Hızlı sosyal medya JSON endpoint'leri (host özelleştirilebilir) | `RAPIDAPI_KEY` |
+| **YouTube Data API v3** | ~1 sn | Günde 10.000 birim (kullanıcı araması başına 2 `search.list` + 1 `videos.list` = 201 birim → **günde ~49 kullanıcı araması**) | Resmi API; izlenme, beğeni, süre, tarih ve HD kapak eksiksiz | `YOUTUBE_API_KEY` |
+| **Serper.dev (+ yt-dlp)** | 2–5 sn | Başlangıç ücretsiz sorgu kredisi (sağlayıcı planına göre değişebilir) | Hızlı, doğrudan hesap otomasyonu gerektirmez; lokal `yt-dlp` ile metrik tamamlar | `SERPER_API_KEY` |
+| **Apify** | 15–60 sn | Ücretsiz katmanda aylık sınırlı kredi | Platform içi canlı ve en güncel derin tarama | `APIFY_TOKEN` |
+| **RapidAPI** | 1–3 sn | Seçilen API'ye göre değişen aylık ücretsiz kota | Hızlı sosyal medya JSON endpoint'leri (host özelleştirilebilir) | `RAPIDAPI_KEY` |
 | **ScrapeCreators** | 1–3 sn | Ücretsiz deneme kredisi | TikTok, Instagram Reels ve X için doğrudan yapılandırılmış JSON | `SCRAPECREATORS_API_KEY` |
 | **EnsembleData** | 1–3 sn | Ücretsiz deneme kredisi | Sosyal medya arama ve metrik API'si | `ENSEMBLEDATA_TOKEN` |
+
+*\*Tablodaki hızlar tipik gözlemlerdir; ücretsiz kota ve kredi miktarları ilgili sağlayıcıların güncel planlarına göre zamanla değişebilir.*
 
 > **Not:** Hepsinin anahtarını baştan alman gerekmez. Sadece kullanmak istediğin sağlayıcının anahtarını `worker/.env` dosyasına girmen yeterlidir. Anahtarı girilmemiş bir sağlayıcıyı dropdown'dan seçersen arayüzde hangi anahtarın eksik olduğu açıkça gösterilir.
 
@@ -224,7 +231,7 @@ Sistemdeki tüm sağlayıcılar sonuçları şu ortak video formatına dönüşt
   "likes": 8400,
   "duration": "12:34",
   "publishedAt": "2026-12-10T14:00:00Z",
-  "reason": "Gemini alaka özeti"
+  "reason": "Seçili AI motorunun alaka özeti"
 }
 ```
 
@@ -241,7 +248,7 @@ Sistemdeki tüm sağlayıcılar sonuçları şu ortak video formatına dönüşt
 | `agy / claude / codex çalıştırılamadı` hatası | Windows'ta ilgili CLI PATH içinde değil veya henüz giriş yapılmamış. PowerShell'de `where.exe agy` (veya `claude` / `codex`) ile tam yolunu bulup `worker/.env` içindeki `AGY_PATH` / `CLAUDE_PATH` / `CODEX_PATH` satırına yaz; ayrıca `<cli> login` ile oturum açtığından emin ol. |
 | Kayıt olurken `@krakademi.com` doğrulama maili gelmiyor | Spam klasörünü kontrol et; Supabase ücretsiz katmanında saatlik mail limiti (genelde 2–4 mail/saat) vardır. Gerekirse Supabase **Authentication → Users → Add user** ile hesabı anında manuel ekleyebilirsin. |
 | TikTok/IG/X sonuçlarında izlenme/beğeni `—` görünüyor | `Serper.dev` kullanıyorsan Windows'ta `yt-dlp` kurulu olduğundan ve `worker/.env` içinde `ENABLE_YTDLP_ENRICH=true` olduğundan emin ol. Instagram'da bazı login korumalı Reels'lerde metrik gelmeyebilir. |
-| Seçilen sağlayıcı hata veriyor | `worker/.env` dosyasında o sağlayıcıya ait API anahtarının tanımlı ve kotasının dolu olduğunu kontrol et (değişiklikten sonra `baslat.bat` penceresini kapatıp yeniden aç). |
+| Seçilen sağlayıcı hata veriyor | `worker/.env` dosyasında o sağlayıcıya ait API anahtarının doğru tanımlandığını ve **kotanın tükenmediğini** kontrol et (değişiklikten sonra `baslat.bat` penceresini kapatıp yeniden aç). |
 
 ---
 
@@ -257,20 +264,18 @@ PowerShell'de şunları kontrol et:
 3. Kurulu AI CLI'ları kontrol et: `where.exe agy`, `where.exe claude`, `where.exe codex`.
 4. `where.exe yt-dlp` (yoksa ve kullanıcı Serper kullanacaksa `winget install yt-dlp.yt-dlp` ile kur).
 
-### Adım 2 — Kullanıcıdan Tek Seferde İste
-Aşağıdaki bilgileri kullanıcıdan topluca iste:
+### Adım 2 — Kullanıcıya Sadece Gereken Adımları Yaptır (Gizli Anahtarları Sohbetten İsteme)
 1. **Hangi AI CLI'ları kullanmak istiyor?** (`agy` / `claude` / `codex`) — kurulu olmayanları sen kur (`npm i -g @anthropic-ai/claude-code` veya `npm i -g @openai/codex`), sadece `<cli> login` tarayıcı girişini kullanıcıya yaptır.
-2. **Supabase hazır mı?**
-   - Hazır değilse kullanıcıya Supabase'de proje açtır, `supabase/schema.sql` dosyasını SQL Editor'da çalıştırmasını ve kendi `@krakademi.com` adresini `admin_users` tablosuna eklemesini söyle.
-   - Hazır olunca kullanıcıdan **3 değer** iste: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
-3. **Arama API anahtarları:**
-   - `YOUTUBE_API_KEY` (YouTube Data API v3)
-   - Dropdown'da kullanacağı en az bir sosyal medya sağlayıcı anahtarı (başlangıç için önerilen: `SERPER_API_KEY`; isterse `APIFY_TOKEN`, `RAPIDAPI_KEY`, `SCRAPECREATORS_API_KEY`, `ENSEMBLEDATA_TOKEN`).
-4. **Vercel kontrolü:** Kullanıcıdan `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` değerlerini `https://vercel.com/mustafayanar54-1837s-projects/kr-social-search/settings/environment-variables` ekranına ekleyip Redeploy yaptığını doğrulamasını iste (eğer ajan Vercel'e erişebiliyorsa kendisi eklesin).
+2. **Supabase & Vercel hazırlığı:**
+   - Kullanıcıya Supabase'de proje açtır, `supabase/schema.sql` dosyasını SQL Editor'da çalıştırmasını ve kendi `@krakademi.com` adresini `admin_users` tablosuna eklemesini söyle.
+   - `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` değerlerini doğrudan Vercel paneline (`https://vercel.com/mustafayanar54-1837s-projects/kr-social-search/settings/environment-variables`) girip **Redeploy** yapmasını sağla.
+3. **Gizli anahtar güvenliği (`worker/.env`):**
+   - `SUPABASE_SERVICE_ROLE_KEY`, `YOUTUBE_API_KEY` ve sağlayıcı anahtarlarını (`SERPER_API_KEY`, `APIFY_TOKEN` vb.) **sohbet üzerinden paylaşmasını isteme**.
+   - Bunun yerine `worker/.env.example` dosyasını `worker/.env` olarak kopyala, Not Defteri ile aç (`notepad worker\.env`) ve kullanıcının gizli anahtarları doğrudan yerel dosyaya yazıp kaydetmesini bekle.
 
-### Adım 3 — Worker Kurulumunu Kendin Tamamla
-1. `worker/.env.example` dosyasını `worker/.env` olarak kopyala ve kullanıcıdan aldığın değerleri yaz.
-2. `worker` klasöründe `npm install` çalıştır.
-3. Seçili AI CLI için kısa bir duman testi yap (ör. `echo merhaba | agy -p --output-format text --disable-slash-commands`).
-4. `worker/baslat.bat` ile worker'ı başlat ve konsolda `Supabase Realtime dinleniyor` + `[realtime] Bağlantı durumu: SUBSCRIBED` mesajını doğrula.
-5. Kullanıcıya **https://kr-social-search.vercel.app** adresinden `@krakademi.com` hesabıyla giriş yapıp ilk deneme aramasını yapabileceğini bildir; isterse `shell:startup` içine `baslat.bat` kısayolunu ekle.
+### Adım 3 — Worker Kurulumunu ve Uçtan Uca Testi Tamamla
+1. `worker` klasöründe `npm install` çalıştır ve `worker/.env` dosyasında zorunlu değişkenlerin boş olmadığını (değerlerini ekrana basmadan) kontrol et.
+2. Seçili AI CLI için kısa bir duman testi yap (ör. `echo merhaba | agy -p --output-format text --disable-slash-commands`).
+3. `worker/baslat.bat` ile worker'ı başlat ve konsolda `Supabase Realtime dinleniyor` + `[realtime] Bağlantı durumu: SUBSCRIBED` mesajını doğrula.
+4. **Uçtan uca ilk arama doğrulaması:** Kullanıcıdan **https://kr-social-search.vercel.app** adresinden `@krakademi.com` hesabıyla giriş yapıp kısa bir deneme araması göndermesini iste. Worker konsolunda işin `expanding → searching → ranking → done` aşamalarını geçtiğini ve web arayüzünde video kartlarının göründüğünü doğrula.
+5. İsterse `shell:startup` içine `baslat.bat` kısayolunu ekle.

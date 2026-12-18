@@ -512,6 +512,20 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
                   </div>
                 )}
 
+                {selectedJob.status === "done" && selectedJob.error_message && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                    <div>
+                      <p className="font-medium">
+                        Kısmi sonuç döndü (bazı platformlarda uyarı var)
+                      </p>
+                      <p className="text-amber-300/90 mt-0.5">
+                        {selectedJob.error_message}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Expanded Queries Preview */}
                 {showQueries && selectedJob.generated_queries && (
                   <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">

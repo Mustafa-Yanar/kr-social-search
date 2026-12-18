@@ -50,11 +50,25 @@ async function processJob(job) {
   );
 
   try {
-    // 1. Seçili AI CLI ile sorguları platformlara göre dönüştür
-    await updateJob(id, {
-      status: "expanding",
-      status_detail: `${aiLabel} platformlara özel arama sorgularını üretiyor...`,
-    });
+    // 1. Atomik kilit: Aynı anda birden fazla worker açıksa yalnızca biri işi devralır
+    const { data: claimed, error: claimError } = await supabase
+      .from("search_jobs")
+      .update({
+        status: "expanding",
+        status_detail: `${aiLabel} platformlara özel arama sorgularını üretiyor...`,
+      })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (claimError) {
+      throw new Error(`İş kilitlenemedi: ${claimError.message}`);
+    }
+    if (!claimed) {
+      console.log(`  ↷ İş [${id.slice(0, 8)}] başka bir worker tarafından alınmış, atlandı.`);
+      return;
+    }
 
     const generatedQueries = await expandSearchQueries(query, platforms, aiEngine);
     console.log("  ✓ Sorgular üretildi:", JSON.stringify(generatedQueries));
