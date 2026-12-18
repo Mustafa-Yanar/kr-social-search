@@ -19,9 +19,10 @@ Vercel (Next.js) ──► Supabase (Auth + Postgres + Realtime) ◄── Windo
 
 1. [Supabase](https://supabase.com) üzerinden ücretsiz bir proje oluştur.
 2. Sol menüden **SQL Editor**'a gir, `supabase/schema.sql` dosyasının tamamını yapıştırıp **Run** butonuna bas.
-3. **Hesapları oluşturma (Dışarıdan kayıt kapalı):**
-   - **Authentication → Providers → Email** bölümünde **Allow new users to sign up** seçeneğini kapat (veya sadece kendi eklediğin hesapları kullan).
-   - **Authentication → Users → Add user → Create new user** ile kullanacağın hesapları (e-posta + şifre) ekle.
+3. **Hesap ve `@krakademi.com` kısıtı:**
+   - Hem arayüzde hem de `schema.sql` içindeki veritabanı trigger'ında sadece **`@krakademi.com`** uzantılı e-postaların kayıt/giriş yapabilmesi zorunludur.
+   - **Authentication → Providers → Email** bölümünde **Confirm email** seçeneğini açık tut; böylece sahte `@krakademi.com` adresiyle kayıt olunsa bile gelen kutusundaki doğrulama linkine tıklanmadan giriş yapılamaz.
+   - İstersen kullanıcıları yine **Authentication → Users → Add user** üzerinden manuel de ekleyebilirsin.
 4. **Admin hesabını tanımlama (tüm hesapların aramalarını görebilmek için):**
    - SQL Editor'da kendi ana e-postanı çalıştır:
      ```sql
