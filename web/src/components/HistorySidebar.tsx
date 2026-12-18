@@ -8,7 +8,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { PROVIDERS, type SearchJob } from "@/lib/types";
+import { AI_ENGINES, PROVIDERS, type SearchJob } from "@/lib/types";
 import { formatDateTimeTr } from "@/lib/format";
 
 interface HistorySidebarProps {
@@ -88,6 +88,9 @@ export function HistorySidebar({
             const isSelected = job.id === selectedJobId;
             const providerLabel =
               PROVIDERS.find((p) => p.id === job.provider)?.label ?? job.provider;
+            const engineCli =
+              AI_ENGINES.find((e) => e.id === (job.ai_engine ?? "agy"))?.cli ??
+              "agy";
 
             return (
               <div
@@ -108,6 +111,9 @@ export function HistorySidebar({
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-zinc-500">
+                    <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-indigo-300">
+                      {engineCli}
+                    </span>
                     <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 text-zinc-300">
                       {providerLabel}
                     </span>

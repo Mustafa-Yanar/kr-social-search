@@ -7,6 +7,8 @@ export type ProviderId =
   | "scrapecreators"
   | "ensembledata";
 
+export type AiEngineId = "agy" | "claude" | "codex";
+
 export type JobStatus =
   | "pending"
   | "expanding"
@@ -44,6 +46,7 @@ export interface SearchJob {
   user_email: string;
   query: string;
   provider: ProviderId;
+  ai_engine?: AiEngineId;
   platforms: PlatformId[];
   status: JobStatus;
   status_detail: string | null;
@@ -89,6 +92,32 @@ export const PROVIDERS: {
     label: "EnsembleData",
     badge: "API",
     description: "Sosyal medya arama ve metrik API'si",
+  },
+];
+
+export const AI_ENGINES: {
+  id: AiEngineId;
+  label: string;
+  cli: string;
+  description: string;
+}[] = [
+  {
+    id: "agy",
+    label: "Gemini (agy CLI)",
+    cli: "agy",
+    description: "Antigravity CLI üzerinden Gemini",
+  },
+  {
+    id: "claude",
+    label: "Claude (claude CLI)",
+    cli: "claude",
+    description: "Claude Code CLI üzerinden Claude",
+  },
+  {
+    id: "codex",
+    label: "ChatGPT (codex CLI)",
+    cli: "codex",
+    description: "OpenAI Codex CLI üzerinden ChatGPT",
   },
 ];
 

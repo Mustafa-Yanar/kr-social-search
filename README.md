@@ -1,16 +1,16 @@
 # KR Social Search
 
-Vercel üzerinde çalışan çoklu platform video arama arayüzü (`kr-social-search.vercel.app`) ve tünelsiz çalışan Windows yerel `agy` (Gemini) worker'ı.
+Vercel üzerinde çalışan çoklu platform video arama arayüzü (`kr-social-search.vercel.app`) ve tünelsiz çalışan Windows yerel AI CLI (`agy` / `claude` / `codex`) worker'ı.
 
 ## Mimari
 
 ```text
 Vercel (Next.js) ──► Supabase (Auth + Postgres + Realtime) ◄── Windows PC Worker (Node.js)
-                                                                 ├─ agy (Gemini) sorgu üretimi
+                                                                 ├─ Seçili AI CLI (Gemini agy / Claude / ChatGPT codex)
                                                                  ├─ YouTube Data API v3
                                                                  ├─ Dropdown sağlayıcı (Serper / Apify / RapidAPI / ScrapeCreators / EnsembleData)
                                                                  ├─ Opsiyonel lokal yt-dlp metrik tamamlama
-                                                                 └─ agy (Gemini) alaka eleme & özet
+                                                                 └─ Seçili AI CLI ile alaka eleme & özet
 ```
 
 ---
@@ -51,7 +51,10 @@ Vercel (Next.js) ──► Supabase (Auth + Postgres + Realtime) ◄── Windo
 
 ### Gereksinimler
 - [Node.js LTS](https://nodejs.org) (v18 veya üzeri)
-- Kurulumu yapılmış ve giriş yapılmış `agy` CLI (`agy --version` ile kontrol et)
+- Kullanacağın AI CLI'lardan en az biri (kurulu ve giriş yapılmış):
+  - **Gemini:** `agy` (`agy login`)
+  - **Claude:** `npm i -g @anthropic-ai/claude-code` (`claude login`)
+  - **ChatGPT:** `npm i -g @openai/codex` (`codex login`)
 - *(Opsiyonel)* `Serper.dev` kullanırken izlenme/beğeni/süre tamamlaması için `yt-dlp`:
   ```powershell
   winget install yt-dlp.yt-dlp

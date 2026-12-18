@@ -12,11 +12,14 @@ import {
   ChevronUp,
   Shield,
   SlidersHorizontal,
+  Bot,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
+  AI_ENGINES,
   PLATFORMS,
   PROVIDERS,
+  type AiEngineId,
   type PlatformId,
   type ProviderId,
   type SearchJob,
@@ -30,9 +33,9 @@ interface SearchDashboardProps {
 
 const STATUS_LABELS: Record<SearchJob["status"], string> = {
   pending: "Windows worker bekleniyor...",
-  expanding: "Gemini (agy) arama sorgularını oluşturuyor...",
+  expanding: "AI motoru arama sorgularını oluşturuyor...",
   searching: "Seçili platformlarda videolar aranıyor...",
-  ranking: "Gemini (agy) sonuçları analiz edip sıralıyor...",
+  ranking: "AI motoru sonuçları analiz edip sıralıyor...",
   done: "Tamamlandı",
   error: "Hata oluştu",
 };
@@ -46,6 +49,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
   // Search form state
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState<ProviderId>("serper");
+  const [aiEngine, setAiEngine] = useState<AiEngineId>("agy");
   const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([
     "youtube",
     "tiktok",
@@ -190,6 +194,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
           user_email: userEmail,
           query: trimmed,
           provider,
+          ai_engine: aiEngine,
           platforms: selectedPlatforms,
           status: "pending",
           status_detail: "Windows worker bekleniyor...",
@@ -252,7 +257,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
               KR Social Search
             </h1>
             <p className="text-[11px] text-zinc-400">
-              agy (Gemini) + Çoklu Platform Arama
+              CLI AI (Gemini / Claude / ChatGPT) + Çoklu Platform Arama
             </p>
           </div>
         </div>
@@ -306,7 +311,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
                 className="text-xs font-medium text-zinc-300 flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-                Ne aramak istiyorsun? (Doğal dilde yaz, Gemini platformlara çevirsin)
+                Ne aramak istiyorsun? (Doğal dilde yaz, seçtiğin AI CLI platformlara çevirsin)
               </label>
               <textarea
                 id="search-input"
@@ -350,9 +355,31 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
                 </div>
               </div>
 
-              {/* Provider dropdown + Submit */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-                <div className="space-y-1.5 min-w-[220px]">
+              {/* AI Engine + Provider dropdown + Submit */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-wrap">
+                <div className="space-y-1.5 min-w-[185px]">
+                  <label
+                    htmlFor="ai-engine-select"
+                    className="text-[11px] font-medium text-zinc-400 flex items-center gap-1"
+                  >
+                    <Bot className="h-3 w-3" />
+                    AI Motoru (CLI)
+                  </label>
+                  <select
+                    id="ai-engine-select"
+                    value={aiEngine}
+                    onChange={(e) => setAiEngine(e.target.value as AiEngineId)}
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  >
+                    {AI_ENGINES.map((engine) => (
+                      <option key={engine.id} value={engine.id}>
+                        {engine.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 min-w-[210px]">
                   <label
                     htmlFor="provider-select"
                     className="text-[11px] font-medium text-zinc-400 flex items-center gap-1"
@@ -421,6 +448,15 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
                             ?.label ?? selectedJob.provider}
                         </strong>
                       </span>
+                      <span>•</span>
+                      <span>
+                        AI:{" "}
+                        <strong className="text-zinc-200">
+                          {AI_ENGINES.find(
+                            (e) => e.id === (selectedJob.ai_engine ?? "agy")
+                          )?.label ?? (selectedJob.ai_engine ?? "agy")}
+                        </strong>
+                      </span>
                       {isAdmin && (
                         <>
                           <span>•</span>
@@ -442,7 +478,7 @@ export function SearchDashboard({ user }: SearchDashboardProps) {
                       className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 cursor-pointer"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-                      Gemini Sorguları
+                      AI Sorguları
                       {showQueries ? (
                         <ChevronUp className="h-3.5 w-3.5" />
                       ) : (

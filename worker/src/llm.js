@@ -1,20 +1,63 @@
 import { spawn } from "node:child_process";
 
-const AGY_PATH = process.env.AGY_PATH || "agy";
-const AGY_MODEL = process.env.AGY_MODEL || "";
+const ENGINE_CONFIG = {
+  agy: {
+    label: "Gemini (agy CLI)",
+    getCommand: () => process.env.AGY_PATH || "agy",
+    getArgs: () => {
+      const args = ["-p", "--output-format", "text", "--disable-slash-commands"];
+      const model = (process.env.AGY_MODEL || "").trim();
+      if (model) args.push("--model", model);
+      return args;
+    },
+  },
+  claude: {
+    label: "Claude (claude CLI)",
+    getCommand: () => process.env.CLAUDE_PATH || "claude",
+    getArgs: () => {
+      const args = ["-p", "--output-format", "text"];
+      const model = (process.env.CLAUDE_MODEL || "").trim();
+      if (model) args.push("--model", model);
+      return args;
+    },
+  },
+  codex: {
+    label: "ChatGPT (codex CLI)",
+    getCommand: () => process.env.CODEX_PATH || "codex",
+    getArgs: () => {
+      const args = ["exec", "--skip-git-repo-check"];
+      const model = (process.env.CODEX_MODEL || "").trim();
+      if (model) args.push("--model", model);
+      args.push("-");
+      return args;
+    },
+  },
+};
+
+export function getAiEngineLabel(engineId = "agy") {
+  return ENGINE_CONFIG[engineId]?.label || ENGINE_CONFIG.agy.label;
+}
 
 /**
  * Windows'ta cmd.exe tırnak/Türkçe karakter kaçış sorunlarını önlemek için
- * prompt metnini argüman yerine stdin üzerinden agy CLI'a gönderir.
+ * prompt metnini argüman yerine stdin üzerinden seçili AI CLI'a (agy / claude / codex) gönderir.
  */
-export function runAgyPrompt(promptText, { timeoutMs = 90_000 } = {}) {
-  return new Promise((resolve, reject) => {
-    const args = ["-p", "--output-format", "text", "--disable-slash-commands"];
-    if (AGY_MODEL.trim()) {
-      args.push("--model", AGY_MODEL.trim());
-    }
+export function runLlmPrompt(
+  promptText,
+  { engine = "agy", timeoutMs = 120_000 } = {}
+) {
+  const cfg = ENGINE_CONFIG[engine];
+  if (!cfg) {
+    return Promise.reject(
+      new Error(`Desteklenmeyen AI motoru: ${engine} (agy, claude veya codex olmalı)`)
+    );
+  }
 
-    const child = spawn(AGY_PATH, args, {
+  const command = cfg.getCommand();
+  const args = cfg.getArgs();
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
       shell: process.platform === "win32",
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
@@ -28,7 +71,11 @@ export function runAgyPrompt(promptText, { timeoutMs = 90_000 } = {}) {
       if (finished) return;
       finished = true;
       child.kill();
-      reject(new Error(`agy çağrısı zaman aşımına uğradı (${timeoutMs / 1000} sn).`));
+      reject(
+        new Error(
+          `${cfg.label} çağrısı zaman aşımına uğradı (${timeoutMs / 1000} sn).`
+        )
+      );
     }, timeoutMs);
 
     child.stdout.setEncoding("utf8");
@@ -47,7 +94,7 @@ export function runAgyPrompt(promptText, { timeoutMs = 90_000 } = {}) {
       clearTimeout(timer);
       reject(
         new Error(
-          `agy komutu çalıştırılamadı (${AGY_PATH}): ${err.message}. agy CLI'ın PATH içinde olduğundan emin ol.`
+          `${cfg.label} çalıştırılamadı (${command}): ${err.message}. CLI'ın kurulu, giriş yapılmış ve PATH içinde olduğundan emin ol.`
         )
       );
     });
@@ -59,7 +106,7 @@ export function runAgyPrompt(promptText, { timeoutMs = 90_000 } = {}) {
       if (code !== 0 && !stdout.trim()) {
         reject(
           new Error(
-            `agy hata koduyla kapandı (${code}): ${stderr.trim() || "Çıktı yok"}`
+            `${cfg.label} hata koduyla kapandı (${code}): ${stderr.trim() || "Çıktı yok"}`
           )
         );
         return;
@@ -72,7 +119,7 @@ export function runAgyPrompt(promptText, { timeoutMs = 90_000 } = {}) {
   });
 }
 
-function extractJsonObject(rawText) {
+function extractJsonObject(rawText, engineLabel) {
   const cleaned = rawText
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
@@ -86,7 +133,7 @@ function extractJsonObject(rawText) {
     if (firstBrace !== -1 && lastBrace > firstBrace) {
       return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
     }
-    throw new Error("Gemini (agy) çıktısından geçerli JSON ayrıştırılamadı.");
+    throw new Error(`${engineLabel} çıktısından geçerli JSON ayrıştırılamadı.`);
   }
 }
 
@@ -94,7 +141,7 @@ function extractJsonObject(rawText) {
  * Kullanıcının doğal dilde yazdığı metni seçili platformlar için
  * optimize edilmiş arama sorgularına çevirir.
  */
-export async function expandSearchQueries(userQuery, platforms) {
+export async function expandSearchQueries(userQuery, platforms, engine = "agy") {
   const platformList = platforms.join(", ");
   const prompt = `Sen bir sosyal medya video arama uzmanısın.
 Kullanıcının doğal dilde yazdığı arama isteğini şu platformlar için en iyi sonuç getirecek arama sorgularına dönüştür: ${platformList}.
@@ -121,8 +168,8 @@ Kullanıcı isteği:
 ${userQuery}
 """`;
 
-  const raw = await runAgyPrompt(prompt);
-  const parsed = extractJsonObject(raw);
+  const raw = await runLlmPrompt(prompt, { engine });
+  const parsed = extractJsonObject(raw, getAiEngineLabel(engine));
 
   const result = {};
   for (const p of platforms) {
@@ -135,10 +182,10 @@ ${userQuery}
 }
 
 /**
- * Bulunan video adaylarını Gemini'ye verip alakasızları eler,
+ * Bulunan video adaylarını seçili AI CLI'a verip alakasızları eler,
  * en alakalıları öne alır ve her birine 1 cümlelik Türkçe açıklama ekler.
  */
-export async function rankAndFilterResults(userQuery, candidates) {
+export async function rankAndFilterResults(userQuery, candidates, engine = "agy") {
   if (!candidates || candidates.length === 0) return [];
 
   const compact = candidates.slice(0, 40).map((item, idx) => ({
@@ -172,8 +219,8 @@ Aday videolar:
 ${JSON.stringify(compact)}`;
 
   try {
-    const raw = await runAgyPrompt(prompt, { timeoutMs: 90_000 });
-    const parsed = extractJsonObject(raw);
+    const raw = await runLlmPrompt(prompt, { engine, timeoutMs: 120_000 });
+    const parsed = extractJsonObject(raw, getAiEngineLabel(engine));
     const selected = Array.isArray(parsed?.selected) ? parsed.selected : [];
 
     if (selected.length === 0) {
@@ -204,7 +251,10 @@ ${JSON.stringify(compact)}`;
 
     return ranked.length > 0 ? ranked : candidates;
   } catch (err) {
-    console.warn("[agy] Sonuç sıralama atlandı, ham sonuçlar dönülüyor:", err.message);
+    console.warn(
+      `[llm:${engine}] Sonuç sıralama atlandı, ham sonuçlar dönülüyor:`,
+      err.message
+    );
     return candidates;
   }
 }

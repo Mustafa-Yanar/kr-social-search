@@ -14,9 +14,9 @@
 - **Çözüm:**
   1. Kullanıcı web sitesinde (Vercel) doğal dilde ne aramak istediğini yazar.
   2. İşlem bulutta değil, kullanıcının kendi **Windows bilgisayarındaki** yerel worker'da çalışır.
-  3. Windows bilgisayarda kurulu olan **`agy` CLI (Gemini)** çağrılarak metin her platforma özel arama sorgularına çevrilir (ekstra LLM API maliyeti olmadan).
+  3. Windows bilgisayarda kurulu olan ve arayüzden seçtiğin **AI CLI** (**Gemini `agy`**, **Claude `claude`** veya **ChatGPT `codex`**) çağrılarak metin her platforma özel arama sorgularına çevrilir (mevcut aboneliğinle, ekstra LLM API maliyeti olmadan).
   4. YouTube resmi **YouTube Data API v3** ile, TikTok / Instagram / X ise arayüzdeki **dropdown menüden seçilen sağlayıcı** ile taranır.
-  5. Bulunan videolar tekrar `agy` (Gemini) üzerinden geçirilip alakasızlar elenir, her videoya 1 cümlelik Türkçe alaka özeti eklenir ve sonuçlar anlık olarak web sitesinde kartlar halinde gösterilir.
+  5. Bulunan videolar tekrar seçili AI CLI üzerinden geçirilip alakasızlar elenir, her videoya 1 cümlelik Türkçe alaka özeti eklenir ve sonuçlar anlık olarak web sitesinde kartlar halinde gösterilir.
 
 ---
 
@@ -29,11 +29,11 @@ flowchart LR
     U["Kullanıcı (Tarayıcı / Telefon)"] -->|"1. @krakademi.com giriş & arama"| V["Vercel Web (Next.js)"]
     V -->|"2. INSERT pending iş"| S["Supabase (Auth + Postgres + Realtime)"]
     S -->|"3. WebSocket anlık tetikleme"| W["Windows PC Worker (Node.js)"]
-    W -->|"4a. Sorgu dönüştürme"| A1["agy CLI (Gemini)"]
+    W -->|"4a. Sorgu dönüştürme"| A1["Seçili AI CLI (agy / claude / codex)"]
     W -->|"4b. YouTube araması"| YT["YouTube Data API v3"]
     W -->|"4c. TikTok / IG / X araması"| SP["Dropdown Sağlayıcı (Serper/Apify/RapidAPI/ScrapeCreators/EnsembleData)"]
     W -->|"4d. Opsiyonel metrik tamamlama"| YD["Lokal yt-dlp"]
-    W -->|"4e. Alaka eleme & özet"| A2["agy CLI (Gemini)"]
+    W -->|"4e. Alaka eleme & özet"| A2["Seçili AI CLI (agy / claude / codex)"]
     W -->|"5. UPDATE done + videolar"| S
     S -->|"6. Canlı güncelleme"| V
 ```
@@ -75,7 +75,7 @@ kr-social-search/
     ├── baslat.bat                    # Windows için çift tıkla başlatıcı
     └── src/
         ├── index.js                  # Supabase Realtime dinleyici + seri iş kuyruğu + 15 sn yedek tarama
-        ├── agy.js                    # Windows güvenli stdin üzerinden agy CLI çağrısı (sorgu + sıralama)
+        ├── llm.js                    # Windows güvenli stdin üzerinden çoklu AI CLI (agy / claude / codex)
         ├── enrich.js                 # Opsiyonel lokal yt-dlp --dump-json metrik tamamlayıcı
         ├── scoring.js                # Gelecekte eklenecek özel puanlama metriği için hazır kanca
         └── providers/
@@ -153,11 +153,30 @@ Web arayüzündeki **TikTok / IG / X Sağlayıcısı** dropdown'ından her arama
 
 ### Aşama 3: Windows PC Kurulumu
 1. **Node.js LTS** kur: https://nodejs.org (v18 veya üzeri).
-2. **`agy` CLI** kurulu ve giriş yapılmış olsun. PowerShell'de test et:
-   ```powershell
-   agy --version
-   ```
-   Giriş yapılmadıysa `agy login` komutuyla Google hesabına bağlan.
+2. **Kullanacağın AI CLI'ı kur ve giriş yap** *(Arayüzdeki **AI Motoru (CLI)** dropdown'ından hangilerini kullanmak istiyorsan sadece onları kurman yeterli)*:
+
+   - **Seçenek A — Gemini (`agy` — Antigravity CLI):**
+     - Antigravity CLI kurulu olsun, ardından PowerShell'de:
+       ```powershell
+       agy login
+       agy --version
+       ```
+   - **Seçenek B — Claude (`claude` — Claude Code CLI, Claude Pro / Max aboneliği ile):**
+     - PowerShell'de kur ve giriş yap:
+       ```powershell
+       npm install -g @anthropic-ai/claude-code
+       claude login
+       claude --version
+       ```
+   - **Seçenek C — ChatGPT (`codex` — OpenAI Codex CLI, ChatGPT Plus / Pro aboneliği ile):**
+     - PowerShell'de kur ve giriş yap:
+       ```powershell
+       npm install -g @openai/codex
+       codex login
+       codex --version
+       ```
+   *(Not: Worker her üç CLI'a da prompt'u Windows'ta Türkçe karakter/tırnak hatası çıkmaması için `stdin` üzerinden verir. İstersen `worker/.env` içinde `AGY_MODEL`, `CLAUDE_MODEL` veya `CODEX_MODEL` ile özel model seçebilirsin.)*
+
 3. *(Opsiyonel — Serper için önerilir)* **`yt-dlp`** kur:
    ```powershell
    winget install yt-dlp.yt-dlp
@@ -219,7 +238,7 @@ Sistemdeki tüm sağlayıcılar sonuçları şu ortak video formatına dönüşt
 |---|---|
 | Sitede **"Ortam Değişkenleri Eksik"** yazıyor | Vercel'de `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` girilmemiş veya girdikten sonra Redeploy yapılmamış. |
 | Arama **"Windows worker bekleniyor..."** aşamasında kalıyor | Windows PC'de `baslat.bat` çalışmıyor veya `worker/.env` içindeki `SUPABASE_SERVICE_ROLE_KEY` yanlış. |
-| `agy komutu çalıştırılamadı` hatası | Windows'ta `agy` CLI PATH içinde değil. PowerShell'de `where.exe agy` ile tam yolunu bulup `worker/.env` içindeki `AGY_PATH=` satırına yaz. |
+| `agy / claude / codex çalıştırılamadı` hatası | Windows'ta ilgili CLI PATH içinde değil veya henüz giriş yapılmamış. PowerShell'de `where.exe agy` (veya `claude` / `codex`) ile tam yolunu bulup `worker/.env` içindeki `AGY_PATH` / `CLAUDE_PATH` / `CODEX_PATH` satırına yaz; ayrıca `<cli> login` ile oturum açtığından emin ol. |
 | Kayıt olurken `@krakademi.com` doğrulama maili gelmiyor | Spam klasörünü kontrol et; Supabase ücretsiz katmanında saatlik mail limiti (genelde 2–4 mail/saat) vardır. Gerekirse Supabase **Authentication → Users → Add user** ile hesabı anında manuel ekleyebilirsin. |
 | TikTok/IG/X sonuçlarında izlenme/beğeni `—` görünüyor | `Serper.dev` kullanıyorsan Windows'ta `yt-dlp` kurulu olduğundan ve `worker/.env` içinde `ENABLE_YTDLP_ENRICH=true` olduğundan emin ol. Instagram'da bazı login korumalı Reels'lerde metrik gelmeyebilir. |
 | Seçilen sağlayıcı hata veriyor | `worker/.env` dosyasında o sağlayıcıya ait API anahtarının tanımlı ve kotasının dolu olduğunu kontrol et (değişiklikten sonra `baslat.bat` penceresini kapatıp yeniden aç). |

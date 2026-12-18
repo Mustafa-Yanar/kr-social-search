@@ -1,6 +1,10 @@
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
-import { expandSearchQueries, rankAndFilterResults } from "./agy.js";
+import {
+  expandSearchQueries,
+  getAiEngineLabel,
+  rankAndFilterResults,
+} from "./llm.js";
 import { searchAllPlatforms } from "./providers/index.js";
 import { enrichMissingMetrics } from "./enrich.js";
 import { applyCustomScoring } from "./scoring.js";
@@ -39,18 +43,20 @@ async function updateJob(id, patch) {
 
 async function processJob(job) {
   const { id, query, provider, platforms, user_email } = job;
+  const aiEngine = job.ai_engine || "agy";
+  const aiLabel = getAiEngineLabel(aiEngine);
   console.log(
-    `\n▶ Yeni arama [${id.slice(0, 8)}] (${user_email}) | sağlayıcı=${provider} | "${query}"`
+    `\n▶ Yeni arama [${id.slice(0, 8)}] (${user_email}) | ai=${aiEngine} | sağlayıcı=${provider} | "${query}"`
   );
 
   try {
-    // 1. Gemini (agy) ile sorguları platformlara göre dönüştür
+    // 1. Seçili AI CLI ile sorguları platformlara göre dönüştür
     await updateJob(id, {
       status: "expanding",
-      status_detail: "Gemini (agy) platformlara özel arama sorgularını üretiyor...",
+      status_detail: `${aiLabel} platformlara özel arama sorgularını üretiyor...`,
     });
 
-    const generatedQueries = await expandSearchQueries(query, platforms);
+    const generatedQueries = await expandSearchQueries(query, platforms, aiEngine);
     console.log("  ✓ Sorgular üretildi:", JSON.stringify(generatedQueries));
 
     // 2. Platformlarda paralel arama yap
@@ -75,13 +81,13 @@ async function processJob(job) {
     // 3. Eksik metrik varsa (ör. Serper) lokal yt-dlp ile tamamla
     const enrichedItems = await enrichMissingMetrics(rawItems);
 
-    // 4. Gemini (agy) ile alaka eleme & kısa özet
+    // 4. Seçili AI CLI ile alaka eleme & kısa özet
     await updateJob(id, {
       status: "ranking",
-      status_detail: `Gemini (agy) ${enrichedItems.length} videoyu analiz edip sıralıyor...`,
+      status_detail: `${aiLabel} ${enrichedItems.length} videoyu analiz edip sıralıyor...`,
     });
 
-    const rankedItems = await rankAndFilterResults(query, enrichedItems);
+    const rankedItems = await rankAndFilterResults(query, enrichedItems, aiEngine);
 
     // 5. İleride eklenecek özel puanlama kancası (şimdilik passthrough)
     const finalItems = applyCustomScoring(rankedItems);

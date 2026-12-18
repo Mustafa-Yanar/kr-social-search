@@ -11,6 +11,7 @@ create table if not exists public.search_jobs (
   user_email text not null,
   query text not null,
   provider text not null default 'serper',
+  ai_engine text not null default 'agy',
   platforms text[] not null default array['youtube', 'tiktok', 'instagram', 'x'],
   status text not null default 'pending'
     check (status in ('pending', 'expanding', 'searching', 'ranking', 'done', 'error')),
@@ -21,6 +22,10 @@ create table if not exists public.search_jobs (
   created_at timestamptz not null default now(),
   completed_at timestamptz
 );
+
+-- Mevcut tablo varsa ai_engine kolonunu güvenli şekilde ekle
+alter table public.search_jobs
+  add column if not exists ai_engine text not null default 'agy';
 
 -- Hızlı geçmiş sorguları ve worker taraması için indeksler
 create index if not exists idx_search_jobs_user_created
